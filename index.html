@@ -3807,11 +3807,11 @@ function bHit(ev,A,D,r){
   ev.t=t;
 }
 /* ぶんの ながさで「さらに ダメージ」を かえる。その ばめんで でる ぶんの へいきんの まいすうより
-   1まい おおいと 1わり アップ、1まい すくないと 1わり ダウン。
+   1まい おおいと 2わり アップ、1まい すくないと 2わり ダウン。
    けいさんの かずは かえない（ぶんは ev.ko で えらんで いるので、たおれるか どうかが かわらない ように） */
 function bLenBoost(ev,n,avg,r){
   if(ev.type!=="hit"||ev.ko||r>=BLAST)return;
-  var f=Math.max(.5,1+.1*(n-avg));
+  var f=Math.max(.3,1+.2*(n-avg));
   if(Math.abs(f-1)<.05)return;
   var D=bs.f[ev.di],b=bBonusAmt(D,ev.dmg,Math.round(ev.t*f),r);
   ev.long=f>1&&b>ev.bonus;
