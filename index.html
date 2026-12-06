@@ -3592,8 +3592,12 @@ function bCands(cur){
   for(var n=lo;n<=hi;n++)if(bs.carry||!bCarries(cur,n,add))all.push(n);
   return all;
 }
-/* 1かいに へらす ごうけい（けいさんの かず＋さらに ダメージ）。3かい くらい あたると たおれる */
-function bTotal(A,D){return Math.max(1,Math.round(D.max*(.3+Math.random()*.15)*(.8+.04*A.st.p)));}
+/* 1かいに へらす ごうけい（けいさんの かず＋さらに ダメージ）。3かい くらい あたると たおれる。
+   f は いちばん おおきい ときの ばいりつ（ぶんの ながさで かわる。ちいさい ほうは かわらない） */
+function bTotal(A,D,f){
+  var hi=Math.max(.3,.45*(f||1));
+  return Math.max(1,Math.round(D.max*(.3+Math.random()*(hi-.3))*(.8+.04*A.st.p)));
+}
 /* たしざん バトルは さいしょから すこし ダメージを いれておく（「0 ＋ ◯」の けいさんに ならないように）。
    さいだい たいりょくの 12〜25% くらい。くりあがり なしでも つぎの けいさんが つくれる かずに する */
 function bStartAcc(F){
@@ -3668,7 +3672,8 @@ function bSentence(ev,r){
   var notLast=forms.filter(function(f){return key(f)!==bLastSaid;});
   var f=pick(fresh.length?fresh:notLast.length?notLast:forms);
   bs.said[key(f)]=1;bLastSaid=key(f);
-  return {toks:f.toks,extras:f.extras,alts:f.alts||[]};
+  var avg=forms.reduce(function(a,x){return a+x.toks.length;},0)/forms.length;
+  return {toks:f.toks,extras:f.extras,alts:f.alts||[],avg:avg};
 }
 function bHitForms(ev,A,D,S,P){
   var mv=ev.move,v=BVERBS[mv.v],out=[];
@@ -3804,6 +3809,20 @@ function bHit(ev,A,D,r){
   ev.bonus=ev.ko?0:(r>=BLAST?D.hp-dm:bBonusAmt(D,dm,t,r));
   ev.bko=!ev.ko&&ev.dmg+ev.bonus>=D.hp;
 }
+/* ぶんの ながさで「さらに ダメージ」の でかたを かえる。その ばめんで でる ぶんの へいきんの まいすうより
+   1まい おおいと いちばん おおきい ダメージが 2わり アップ、1まい すくないと 2わり ダウン
+   （まいかい ふえる わけでは なく、おおきい ダメージが でやすく なる）。
+   けいさんの かずは かえない（ぶんは ev.ko で えらんで いるので、たおれるか どうかが かわらない ように） */
+function bLenBoost(ev,n,avg,r){
+  if(ev.type!=="hit"||ev.ko||r>=BLAST)return;
+  var f=Math.max(.3,1+.2*(n-avg));
+  if(Math.abs(f-1)<.05)return;
+  var A=bs.f[ev.ai],D=bs.f[ev.di],t=bTotal(A,D,f),b=bBonusAmt(D,ev.dmg,t,r);
+  /* 「パワーアップ」は ふだんの いちばん おおきい ダメージを こえた ときだけ いう */
+  ev.long=b>0&&t>Math.round(D.max*.45*(.8+.04*A.st.p));
+  ev.bonus=b;
+  ev.bko=ev.dmg+ev.bonus>=D.hp;
+}
 /* BLAST＝さいごの かい（0 から かぞえる）。ここまでに たいりょくが なくならなければ とどめ */
 var BLAST=5;
 function nextRound(){
@@ -3854,6 +3873,7 @@ function nextRound(){
   if(r===0)bs.subj1=ev.type==="hit"?ev.ai:ev.di;
   bs.ev=ev;bs.phase="round";
   var sn=bSentence(ev,r);
+  bLenBoost(ev,sn.toks.length,sn.avg,r);
   bRenderSentence(sn.toks,sn.extras,sn.alts);
   bPlay(ev);
 }
@@ -4114,8 +4134,8 @@ function bBonus(ev){
   bImpact(ev.di,ev.ai===0?1:-1);
   setHP(ev.di);
   var now=add?D.acc:D.hp;
-  $("#b-mq").innerHTML='さらに ダメージ <em>'+b+'</em>！ '+(add?'ダメージは ':'のこりは ')+'<em>'+now+'</em>';
-  var say="さらに ダメージ "+b+"！";
+  $("#b-mq").innerHTML=(ev.long?'ながい ぶんで パワーアップ！ ':'')+'さらに ダメージ <em>'+b+'</em>！ '+(add?'ダメージは ':'のこりは ')+'<em>'+now+'</em>';
+  var say=(ev.long?"ながい ぶんで パワーアップ！ ":"")+"さらに ダメージ "+b+"！";
   if(ev.bko)say+=" "+D.d.name+"が たおれた！ しょうしゃ、"+bs.f[ev.ai].d.name+"！";
   speak(say,1,1.2);
   if(ev.bko)bLater(winFinish,1200);
