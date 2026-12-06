@@ -538,6 +538,7 @@ body.testmode .testmode-flag{display:block;}
 .bgrid .zcard{padding:10px 8px 10px;}
 .bgrid .zcard.sel0{box-shadow:0 0 0 4px var(--r-prd);}
 .bgrid .zcard.sel1{box-shadow:0 0 0 4px var(--r-sub);}
+.bgrid .zcard.sel0.sel1{box-shadow:0 0 0 4px var(--r-prd),0 0 0 8px var(--r-sub);}
 .corner.act{box-shadow:0 0 0 4px var(--cc);}
 .corner small{font-size:clamp(10px,1.3vw,13px);font-weight:700;color:var(--muted);}
 .bpick-none{
@@ -3323,7 +3324,8 @@ function bFace(i,id,extra){
 /* ---------- たいせんを えらぶ ----------
    じぶん（あか）は ゲットした きょうりゅうから えらぶ。あいて（あお）は スタートを おすと
    ルーレットで きまる（まだ ゲットして いない きょうりゅうも でる）。
-   みぎの わくを タップすると、あいても ゲットした きょうりゅうから えらべる */
+   みぎの わくを タップすると、あいても ゲットした きょうりゅうから えらべる。
+   おなじ きょうりゅうどうしでも たたかえる（bTwins で「じぶんの」「あいての」を つける） */
 var bPick=[null,null],bRolling=false;
 /* bFoe＝えらんだ あいて（null なら おまかせ）。bSide＝したの いちらんを タップすると どちらに はいるか */
 var bFoe=null,bSide=0;
@@ -3365,14 +3367,11 @@ function pickFighter(d){
   if(bSide===1){pickFoe(d);return;}
   if(bPick[0]&&bPick[0].id===d.id){bPick[0]=null;renderCorners();return;}
   bPick[0]=d;
-  /* おなじ きょうりゅうどうしは たたかえないので、あいては おまかせに もどす */
-  if(bFoe&&bFoe.id===d.id)bFoe=null;
   speak(d.name,0.9);
   renderCorners();
 }
 /* あいてを えらぶ。えらんだら つぎの タップは じぶんに もどる */
 function pickFoe(d){
-  if(bPick[0]&&bPick[0].id===d.id)return;
   if(bFoe&&bFoe.id===d.id){bFoe=null;renderCorners();return;}
   bFoe=d;bSide=0;
   speak(d.name,0.9);
@@ -3414,9 +3413,9 @@ $("#b-random").addEventListener("click",function(){
   var mine=bMine();
   if(bRolling||!mine.length)return;
   var cur=bSide===1?bFoe:bPick[0],other=bSide===1?bPick[0]:bFoe;
-  var pool=mine.filter(function(d){return (!cur||d.id!==cur.id)&&(!other||d.id!==other.id);});
-  if(!pool.length)pool=mine.filter(function(d){return !other||d.id!==other.id;});
-  if(pool.length)pickFighter(pick(pool));
+  var pool=mine.filter(function(d){return !cur||d.id!==cur.id;});
+  if(!pool.length)pool=mine;
+  pickFighter(pick(pool));
 });
 /* あいての ルーレット：え と なまえを だんだん ゆっくり きりかえて、さいごに とまった きょうりゅうが あいて */
 function bRoulette(){
@@ -3424,14 +3423,15 @@ function bRoulette(){
   var run=++bRun,me=bPick[0];
   var here=function(){return run===bRun&&$("#s-bpick").classList.contains("on");};
   /* あいてを えらんで いる ときは ルーレットを しない */
-  if(bFoe&&bFoe.id!==me.id){
+  if(bFoe){
     bPick[1]=bFoe;bSide=0;bRolling=true;
     renderCorners();
     speak(me.name+" たい "+bFoe.name+"！",0.9);
     setTimeout(function(){bRolling=false;if(here())(bKind==="react"?startReact:startBattle)();},1400);
     return;
   }
-  var pool=DINOS.filter(function(d){return d.id!==me.id;}),foe=pick(pool);
+  /* じぶんと おなじ きょうりゅうも でる */
+  var pool=DINOS.slice(),foe=pick(pool);
   var c=$("#corner1"),i=0,delays=[],t=60;
   while(t<320){delays.push(t);t=Math.round(t*1.15);}
   var order=shuffle(pool);
@@ -3455,6 +3455,17 @@ function bRoulette(){
   tick();
 }
 $("#b-start").addEventListener("click",function(){if(bKind==="react")rUnlock();bRoulette();});
+/* たたかう 2ひき。おなじ きょうりゅうどうしの ときは、どちらか わかる ように
+   なまえに「じぶんの」「あいての」を つけた コピーに する（id は おなじ まま） */
+function bTwins(){
+  if(bPick[0].id!==bPick[1].id)return [bPick[0],bPick[1]];
+  return ["じぶんの ","あいての "].map(function(pre,i){
+    var o={},d=bPick[i];
+    for(var k in d)o[k]=d[k];
+    o.name=pre+d.name;
+    return o;
+  });
+}
 
 /* ---------- バトル ---------- */
 var bs=null,bRun=0;
@@ -3514,7 +3525,7 @@ function startBattle(){
   if(!(bPick[0]&&bPick[1]))return;
   bRun++;
   var mode=bSet.add&&bSet.sub?(Math.random()<.5?"add":"sub"):(bSet.add?"add":"sub");
-  bs={f:bPick.map(function(d,i){var st=i===0?bMyStat(d):bStat(d),mx=bMaxHP(st.p,bSet.od,bSet.dd,mode,bSet.carry);return {d:d,st:st,hp:mx,max:mx,acc:0,defended:false};}),
+  bs={f:bTwins().map(function(d,i){var st=i===0?bMyStat(d):bStat(d),mx=bMaxHP(st.p,bSet.od,bSet.dd,mode,bSet.carry);return {d:d,st:st,hp:mx,max:mx,acc:0,defended:false};}),
       round:0,subj1:null,over:false,winner:null,phase:"intro",ev:null,toks:null,pos:0,
       mode:mode,od:bSet.od,dd:bSet.dd,carry:bSet.carry};
   bs.f.forEach(function(F,i){F.big=bBig(F,bs.f[1-i]);});
@@ -3966,7 +3977,7 @@ function bMoreExtras(toks,ex){
     var c=list.filter(function(w){return !has(w);});
     if(c.length&&out.length<3)out.push([pick(c),r]);
   };
-  var names=bs.f.map(function(F){return F.d.name;});
+  var ids=bs.f.map(function(F){return F.d.id;});
   /* ようすの ことばは、ダミーに まだ ない ときだけ */
   if(role("mod")&&!out.some(function(t){return t[1]==="mod";}))add(BX_MOD,"mod");
   if(role("wrd"))add(BX_WRD,"wrd");
@@ -3975,7 +3986,8 @@ function bMoreExtras(toks,ex){
   var place=toks.some(function(t){return BX_WRD.indexOf(t[0])>=0;});
   /* 「A が D の とげで」のように、なにかで こうげきする ぶんでは「の」も なりたつので ださない */
   add(["を","の","と","で"].filter(function(p){return !(place&&(p==="を"||p==="で"))&&!(p==="の"&&role("wrd"));}),"par");
-  add(DINOS.map(function(d){return d.name;}).filter(function(n){return names.indexOf(n)<0;}),"sub");
+  /* おなじ きょうりゅうどうしの ときは「じぶんの」の ない なまえも ださない ように、id で くらべる */
+  add(DINOS.filter(function(d){return ids.indexOf(d.id)<0;}).map(function(d){return d.name;}),"sub");
   return out;
 }
 function bTap(btn,tok){
@@ -4329,8 +4341,8 @@ function startReact(){
   if(!(bPick[0]&&bPick[1]))return;
   bRun++;
   var k=rSet.side==="R"?1:0,rec=rCur();
-  var ds=k===0?[bPick[0],bPick[1]]:[bPick[1],bPick[0]];
-  rs={f:ds.map(function(d){return {d:d,st:d===bPick[0]?bMyStat(d):bStat(d),hp:R_HP,max:R_HP};}),k:k,cpu:rSet.who==="cpu",rec:rec,
+  var tw=bTwins(),ds=k===0?[tw[0],tw[1]]:[tw[1],tw[0]];
+  rs={f:ds.map(function(d){return {d:d,st:d===tw[0]?bMyStat(d):bStat(d),hp:R_HP,max:R_HP};}),k:k,cpu:rSet.who==="cpu",rec:rec,
       lv:rSet.lv==="auto"?rec.lv:+rSet.lv,round:0,phase:"intro",tok:0,times:[],fouls:0,over:false};
   $("#rstage").innerHTML='<div class="bfight">'+rs.f.map(function(F,i){
     return '<div class="fighter f'+i+'" id="rf'+i+'"><div class="fbody">'+bFace(i,F.d.id,' style="--s:'+bScale(F.d.id)+'"')+'</div></div>';
