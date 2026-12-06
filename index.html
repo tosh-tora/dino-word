@@ -2089,10 +2089,12 @@ function renderZukanSub(){
 var voices=[];
 function loadVoices(){try{voices=window.speechSynthesis.getVoices()||[];}catch(e){voices=[];}}
 if(window.speechSynthesis){loadVoices();window.speechSynthesis.onvoiceschanged=loadVoices;}
-function speak(text,rate,pitch){
+/* queue が true なら いま よんでいる ことばの あとに つづけて よむ。
+   iPhone の Safari は よんでいる とちゅうで cancel して すぐ speak すると、あたらしい ほうを よまない ことが ある。 */
+function speak(text,rate,pitch,queue){
   if(!window.speechSynthesis)return;
   try{
-    window.speechSynthesis.cancel();
+    if(!queue)window.speechSynthesis.cancel();
     var u=new SpeechSynthesisUtterance(text);
     u.lang="ja-JP";u.rate=rate||0.82;u.pitch=pitch||1.05;
     var v=null,i;
@@ -2527,7 +2529,13 @@ function finishSentence(){
   $("#build-badge").textContent=cur?cur.name+"、ゲット！🎉":"せいかい！🎉";
   celebrate("#build-badge","#build-confetti");
   if(cur)playCapture($("#build-stage svg, #build-stage img"));
-  setTimeout(function(){speak(speechSentenceText(),0.78);},250);
+  /* さいごの ことばの よみあげを とめずに、その あとに ぶん ぜんたいを よむ */
+  speak(speechSentenceText(),0.78,0,true);
+  /* ちいさい がめん（iPhone など）では「つぎの きょうりゅう」が したに かくれるので、みえる ところまで うごかす */
+  setTimeout(function(){
+    var el=$("#build-done");
+    try{el.scrollIntoView({behavior:"smooth",block:"end"});}catch(e){el.scrollIntoView(false);}
+  },900);
 }
 $("#build-next").addEventListener("click",newSentence);
 $("#say-again").addEventListener("click",function(){
