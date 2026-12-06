@@ -3592,8 +3592,12 @@ function bCands(cur){
   for(var n=lo;n<=hi;n++)if(bs.carry||!bCarries(cur,n,add))all.push(n);
   return all;
 }
-/* 1かいに へらす ごうけい（けいさんの かず＋さらに ダメージ）。3かい くらい あたると たおれる */
-function bTotal(A,D){return Math.max(1,Math.round(D.max*(.3+Math.random()*.15)*(.8+.04*A.st.p)));}
+/* 1かいに へらす ごうけい（けいさんの かず＋さらに ダメージ）。3かい くらい あたると たおれる。
+   f は いちばん おおきい ときの ばいりつ（ぶんの ながさで かわる。ちいさい ほうは かわらない） */
+function bTotal(A,D,f){
+  var hi=Math.max(.3,.45*(f||1));
+  return Math.max(1,Math.round(D.max*(.3+Math.random()*(hi-.3))*(.8+.04*A.st.p)));
+}
 /* たしざん バトルは さいしょから すこし ダメージを いれておく（「0 ＋ ◯」の けいさんに ならないように）。
    さいだい たいりょくの 12〜25% くらい。くりあがり なしでも つぎの けいさんが つくれる かずに する */
 function bStartAcc(F){
@@ -3804,17 +3808,18 @@ function bHit(ev,A,D,r){
   ev.dmg=ev.ko?D.hp:dm;
   ev.bonus=ev.ko?0:(r>=BLAST?D.hp-dm:bBonusAmt(D,dm,t,r));
   ev.bko=!ev.ko&&ev.dmg+ev.bonus>=D.hp;
-  ev.t=t;
 }
-/* ぶんの ながさで「さらに ダメージ」を かえる。その ばめんで でる ぶんの へいきんの まいすうより
-   1まい おおいと 2わり アップ、1まい すくないと 2わり ダウン。
+/* ぶんの ながさで「さらに ダメージ」の でかたを かえる。その ばめんで でる ぶんの へいきんの まいすうより
+   1まい おおいと いちばん おおきい ダメージが 2わり アップ、1まい すくないと 2わり ダウン
+   （まいかい ふえる わけでは なく、おおきい ダメージが でやすく なる）。
    けいさんの かずは かえない（ぶんは ev.ko で えらんで いるので、たおれるか どうかが かわらない ように） */
 function bLenBoost(ev,n,avg,r){
   if(ev.type!=="hit"||ev.ko||r>=BLAST)return;
   var f=Math.max(.3,1+.2*(n-avg));
   if(Math.abs(f-1)<.05)return;
-  var D=bs.f[ev.di],b=bBonusAmt(D,ev.dmg,Math.round(ev.t*f),r);
-  ev.long=f>1&&b>ev.bonus;
+  var A=bs.f[ev.ai],D=bs.f[ev.di],t=bTotal(A,D,f),b=bBonusAmt(D,ev.dmg,t,r);
+  /* 「パワーアップ」は ふだんの いちばん おおきい ダメージを こえた ときだけ いう */
+  ev.long=b>0&&t>Math.round(D.max*.45*(.8+.04*A.st.p));
   ev.bonus=b;
   ev.bko=ev.dmg+ev.bonus>=D.hp;
 }
