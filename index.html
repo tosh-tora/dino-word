@@ -3803,6 +3803,17 @@ function bHit(ev,A,D,r){
   ev.dmg=ev.ko?D.hp:dm;
   ev.bonus=ev.ko?0:(r>=BLAST?D.hp-dm:bBonusAmt(D,dm,t,r));
   ev.bko=!ev.ko&&ev.dmg+ev.bonus>=D.hp;
+  ev.t=t;
+}
+/* ながい ぶん（BLONG ご いじょう）を つくる ときは「さらに ダメージ」を すこし おおきく する。
+   けいさんの かずは かえない（ぶんは ev.ko で えらんで いるので、たおれるか どうかが かわらない ように） */
+var BLONG=7;
+function bLongBoost(ev,toks,r){
+  if(ev.type!=="hit"||ev.ko||r>=BLAST||toks.length<BLONG)return;
+  var D=bs.f[ev.di],b=bBonusAmt(D,ev.dmg,Math.round(ev.t*1.3),r);
+  if(b<=ev.bonus)return;
+  ev.bonus=b;ev.long=true;
+  ev.bko=ev.dmg+ev.bonus>=D.hp;
 }
 /* BLAST＝さいごの かい（0 から かぞえる）。ここまでに たいりょくが なくならなければ とどめ */
 var BLAST=5;
@@ -3854,6 +3865,7 @@ function nextRound(){
   if(r===0)bs.subj1=ev.type==="hit"?ev.ai:ev.di;
   bs.ev=ev;bs.phase="round";
   var sn=bSentence(ev,r);
+  bLongBoost(ev,sn.toks,r);
   bRenderSentence(sn.toks,sn.extras,sn.alts);
   bPlay(ev);
 }
@@ -4114,8 +4126,8 @@ function bBonus(ev){
   bImpact(ev.di,ev.ai===0?1:-1);
   setHP(ev.di);
   var now=add?D.acc:D.hp;
-  $("#b-mq").innerHTML='さらに ダメージ <em>'+b+'</em>！ '+(add?'ダメージは ':'のこりは ')+'<em>'+now+'</em>';
-  var say="さらに ダメージ "+b+"！";
+  $("#b-mq").innerHTML=(ev.long?'ながい ぶんで パワーアップ！ ':'')+'さらに ダメージ <em>'+b+'</em>！ '+(add?'ダメージは ':'のこりは ')+'<em>'+now+'</em>';
+  var say=(ev.long?"ながい ぶんで パワーアップ！ ":"")+"さらに ダメージ "+b+"！";
   if(ev.bko)say+=" "+D.d.name+"が たおれた！ しょうしゃ、"+bs.f[ev.ai].d.name+"！";
   speak(say,1,1.2);
   if(ev.bko)bLater(winFinish,1200);
