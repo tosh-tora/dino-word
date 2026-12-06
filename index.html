@@ -3668,7 +3668,8 @@ function bSentence(ev,r){
   var notLast=forms.filter(function(f){return key(f)!==bLastSaid;});
   var f=pick(fresh.length?fresh:notLast.length?notLast:forms);
   bs.said[key(f)]=1;bLastSaid=key(f);
-  return {toks:f.toks,extras:f.extras,alts:f.alts||[]};
+  var avg=forms.reduce(function(a,x){return a+x.toks.length;},0)/forms.length;
+  return {toks:f.toks,extras:f.extras,alts:f.alts||[],avg:avg};
 }
 function bHitForms(ev,A,D,S,P){
   var mv=ev.move,v=BVERBS[mv.v],out=[];
@@ -3805,14 +3806,16 @@ function bHit(ev,A,D,r){
   ev.bko=!ev.ko&&ev.dmg+ev.bonus>=D.hp;
   ev.t=t;
 }
-/* ながい ぶん（BLONG ご いじょう）を つくる ときは「さらに ダメージ」を すこし おおきく する。
+/* ぶんの ながさで「さらに ダメージ」を かえる。その ばめんで でる ぶんの へいきんの まいすうより
+   1まい おおいと 1わり アップ、1まい すくないと 1わり ダウン。
    けいさんの かずは かえない（ぶんは ev.ko で えらんで いるので、たおれるか どうかが かわらない ように） */
-var BLONG=7;
-function bLongBoost(ev,toks,r){
-  if(ev.type!=="hit"||ev.ko||r>=BLAST||toks.length<BLONG)return;
-  var D=bs.f[ev.di],b=bBonusAmt(D,ev.dmg,Math.round(ev.t*1.3),r);
-  if(b<=ev.bonus)return;
-  ev.bonus=b;ev.long=true;
+function bLenBoost(ev,n,avg,r){
+  if(ev.type!=="hit"||ev.ko||r>=BLAST)return;
+  var f=Math.max(.5,1+.1*(n-avg));
+  if(Math.abs(f-1)<.05)return;
+  var D=bs.f[ev.di],b=bBonusAmt(D,ev.dmg,Math.round(ev.t*f),r);
+  ev.long=f>1&&b>ev.bonus;
+  ev.bonus=b;
   ev.bko=ev.dmg+ev.bonus>=D.hp;
 }
 /* BLAST＝さいごの かい（0 から かぞえる）。ここまでに たいりょくが なくならなければ とどめ */
@@ -3865,7 +3868,7 @@ function nextRound(){
   if(r===0)bs.subj1=ev.type==="hit"?ev.ai:ev.di;
   bs.ev=ev;bs.phase="round";
   var sn=bSentence(ev,r);
-  bLongBoost(ev,sn.toks,r);
+  bLenBoost(ev,sn.toks.length,sn.avg,r);
   bRenderSentence(sn.toks,sn.extras,sn.alts);
   bPlay(ev);
 }
